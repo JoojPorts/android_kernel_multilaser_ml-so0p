@@ -61,6 +61,54 @@ make ARCH=arm64 ml-so0p_defconfig
 ```bash
 make ARCH=arm64 ml-so0p_halium_defconfig
 ```
+## Troubleshooting
+
+### ABI whitelist file not found
+
+During compilation, you may encounter the following error:
+
+```text
+ERROR: '/buildbot/src/android/common-android13-5.15-2022-10/out/android13-5.15/common/abi_symbollist.raw' whitelist file not found
+```
+
+**Cause:**
+
+The `ml-so0p_halium_defconfig` may contain an inherited `CONFIG_TRIM_UNUSED_KSYMS` setting that references an ABI whitelist file from the original Android Common Kernel build environment.
+
+This file is not available in an independent kernel build.
+
+**Fix:**
+
+Disable `CONFIG_TRIM_UNUSED_KSYMS` in the Halium DefConfig:
+
+```bash
+scripts/config \
+    --file arch/arm64/configs/ml-so0p_halium_defconfig \
+    -d TRIM_UNUSED_KSYMS
+```
+
+Regenerate the configuration:
+
+```bash
+make O=out-halium ARCH=arm64 ml-so0p_halium_defconfig
+make O=out-halium ARCH=arm64 olddefconfig
+```
+
+Verify that the option is disabled:
+
+```bash
+grep CONFIG_TRIM_UNUSED_KSYMS out-halium/.config
+```
+
+Expected output:
+
+```text
+# CONFIG_TRIM_UNUSED_KSYMS is not set
+```
+
+This change applies only to the Halium configuration. The Stock DefConfig remains unchanged.
+```
+
 
 ## Target Device
 
