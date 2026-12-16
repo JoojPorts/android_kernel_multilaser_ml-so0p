@@ -163,20 +163,26 @@ The build system is using the host GCC (x86_64) instead of an ARM64 cross-compil
 
 **Fix:**
 
-Install the cross-compilation toolchain on Fedora:
-
-```bash
-sudo dnf install gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu
-```
-
-Verify that the compiler is available:
+Verify that the ARM64 cross-compiler is available:
 
 ```bash
 command -v aarch64-linux-gnu-gcc
 aarch64-linux-gnu-gcc --version
 ```
 
-Configure the build to use the ARM64 cross-compiler:
+Apply the Halium DefConfig and synchronize the configuration:
+
+```bash
+make O=out-halium ARCH=arm64 \
+    CROSS_COMPILE=aarch64-linux-gnu- \
+    ml-so0p_halium_defconfig
+
+make O=out-halium ARCH=arm64 \
+    CROSS_COMPILE=aarch64-linux-gnu- \
+    olddefconfig
+```
+
+Then compile the kernel:
 
 ```bash
 make -j"$(nproc)" O=out-halium ARCH=arm64 \
@@ -187,12 +193,11 @@ make -j"$(nproc)" O=out-halium ARCH=arm64 \
 
 **Explanation:**
 
-- `CROSS_COMPILE=aarch64-linux-gnu-` selects the ARM64 cross-compiler.
-- `HOSTCFLAGS` preserves the OpenSSL workaround for host-side build utilities.
-- `ARCH=arm64` selects the target kernel architecture.
+- `CROSS_COMPILE` selects the ARM64 cross-compiler.
+- `olddefconfig` synchronizes the configuration with the kernel's Kconfig files.
+- `HOSTCFLAGS` applies the OpenSSL compatibility workaround to host-side utilities.
 
-This issue does not require changes to the kernel source or DefConfig.
-```
+No changes to the Stock DefConfig are required.
 
 ## Target Device
 
