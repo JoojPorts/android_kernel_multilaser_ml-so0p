@@ -270,6 +270,56 @@ make -j"$(nproc)" O=out-halium ARCH=arm64 \
 
 **Note:** Modules built with this configuration are not cryptographically signed. This change applies only to the Halium DefConfig; the Stock DefConfig remains unchanged.
 
+### WireGuard format error with GCC 16
+
+During kernel compilation, you may encounter errors similar to:
+
+```text
+drivers/net/wireguard/timers.c:47:17: error: format '%d' expects argument of type 'int', but argument has type 'long unsigned int' [-Werror=format=]
+cc1: all warnings being treated as errors
+```
+
+**Cause:**
+
+The WireGuard timer implementation uses `%d` to print values whose actual type is `unsigned long`.
+
+Since the kernel treats format warnings as errors, compilation stops.
+
+**Fix:**
+
+Edit `drivers/net/wireguard/timers.c` and correct the format specifiers for the affected values:
+
+```diff
+- pr_debug("%s: Handshake for peer %llu (%pISpfsc) did not complete after %d attempts, giving up\n",
++ pr_debug("%s: Handshake for peer %llu (%pISpfsc) did not complete after %lu attempts, giving up\n",
+
+- pr_debug("%s: Handshake for peer %llu (%pISpfsc) did not complete after %d seconds, retrying (try %d)\n",
++ pr_debug("%s: Handshake for peer %llu (%pISpfsc) did not complete after %lu seconds, retrying (try %d)\n",
+
+- pr_debug("%s: Retrying handshake with peer %llu (%pISpfsc) because we stopped hearing back after %d seconds\n",
++ pr_debug("%s: Retrying handshake with peer %llu (%pISpfsc) because we stopped hearing back after %lu seconds\n",
+
+- pr_debug("%s: Zeroing out all keys for peer %llu (%pISpfsc), since we haven't received a new one in %d seconds\n",
++ pr_debug("%s: Zeroing out all keys for peer %llu (%pISpfsc), since we haven't received a new one in %lu seconds\n",
+```
+
+**Explanation:**
+
+- `%d` is used for `int`.
+- `%lu` is used for `unsigned long`.
+- The `try %d` field remains unchanged because the corresponding attempt counter is not one of the reported mismatches.
+
+After applying the changes, rebuild the kernel:
+
+```bash
+make -j"$(nproc)" O=out-halium ARCH=arm64 \
+    CROSS_COMPILE=aarch64-linux-gnu- \
+    HOSTCFLAGS="-O2 -DOPENSSL_ENGINE_STUBS" \
+    Image.gz dtbs modules
+```
+
+**Note:** This correction changes only the WireGuard debug messages. It does not disable compiler warnings or alter the kernel's runtime networking behavior.
+
 ## Target Device
 
 - Device: Multilaser ML-SO0P
