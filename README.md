@@ -320,6 +320,51 @@ make -j"$(nproc)" O=out-halium ARCH=arm64 \
 
 **Note:** This correction changes only the WireGuard debug messages. It does not disable compiler warnings or alter the kernel's runtime networking behavior.
 
+### Block I/O Cost format error with GCC 16
+
+During kernel compilation, you may encounter:
+
+```text
+../block/blk-iocost.c:3046:37: error: format '%u' expects argument of type 'unsigned int', but argument has type 'long unsigned int' [-Werror=format=]
+
+../block/blk-iocost.c:3056:34: error: format '%u' expects argument of type 'unsigned int', but argument has type 'long unsigned int' [-Werror=format=]
+```
+
+**Cause:**
+
+The `block/blk-iocost.c` implementation uses `%u` to print expressions that return `unsigned long`.
+
+GCC 16 detects this format mismatch, and `-Werror=format` turns the warning into a compilation error.
+
+**Fix:**
+
+Edit `block/blk-iocost.c` and change the two format specifiers:
+
+```diff
+- seq_printf(sf, "%s %u\n", dname, iocg->cfg_weight / WEIGHT_ONE);
++ seq_printf(sf, "%s %lu\n", dname, iocg->cfg_weight / WEIGHT_ONE);
+
+- seq_printf(sf, "default %u\n", iocc->dfl_weight / WEIGHT_ONE);
++ seq_printf(sf, "default %lu\n", iocc->dfl_weight / WEIGHT_ONE);
+```
+
+**Explanation:**
+
+- `%u` is used for `unsigned int`.
+- `%lu` is used for `unsigned long`.
+- The correction matches the format specifiers to the actual expression types.
+
+After applying the changes, rebuild the kernel:
+
+```bash
+make -j"$(nproc)" O=out-halium ARCH=arm64 \
+    CROSS_COMPILE=aarch64-linux-gnu- \
+    HOSTCFLAGS="-O2 -DOPENSSL_ENGINE_STUBS" \
+    Image.gz dtbs modules
+```
+
+**Note:** This patch only corrects the format specifiers in the Block I/O Cost debug output. It does not disable compiler warnings or change the underlying I/O scheduling logic.
+
 ## Target Device
 
 - Device: Multilaser ML-SO0P
