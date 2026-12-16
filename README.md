@@ -199,6 +199,77 @@ make -j"$(nproc)" O=out-halium ARCH=arm64 \
 
 No changes to the Stock DefConfig are required.
 
+### OpenSSL signing key generation error
+
+During kernel compilation, you may encounter:
+
+```text
+error:03000098:digital envelope routines:do_sigver_init:invalid digest
+make[2]: *** [../certs/Makefile:94: certs/signing_key.pem] Error 1
+```
+
+**Cause:**
+
+The kernel build system cannot generate its module-signing key using the installed OpenSSL version.
+
+**Fix:**
+
+Disable automatic module signing in the Halium DefConfig:
+
+```bash
+scripts/config \
+    --file arch/arm64/configs/ml-so0p_halium_defconfig \
+    -d MODULE_SIG \
+    -d MODULE_SIG_ALL \
+    -d MODULE_SIG_FORCE
+```
+
+Apply the Halium DefConfig:
+
+```bash
+make O=out-halium ARCH=arm64 \
+    CROSS_COMPILE=aarch64-linux-gnu- \
+    ml-so0p_halium_defconfig
+```
+
+Synchronize the configuration:
+
+```bash
+make O=out-halium ARCH=arm64 \
+    CROSS_COMPILE=aarch64-linux-gnu- \
+    olddefconfig
+```
+
+Verify that module signing is disabled:
+
+```bash
+grep -E 'CONFIG_MODULE_SIG' out-halium/.config
+```
+
+Expected output:
+
+```text
+# CONFIG_MODULE_SIG is not set
+```
+
+Then run the kernel build:
+
+```bash
+make -j"$(nproc)" O=out-halium ARCH=arm64 \
+    CROSS_COMPILE=aarch64-linux-gnu- \
+    HOSTCFLAGS="-O2 -DOPENSSL_ENGINE_STUBS" \
+    Image.gz dtbs modules
+```
+
+**Explanation:**
+
+- `CONFIG_MODULE_SIG` controls kernel module signature support.
+- `CONFIG_MODULE_SIG_ALL` controls automatic signing of modules during the build.
+- `CONFIG_MODULE_SIG_FORCE` enforces module signature verification.
+- Disabling these options avoids the failing automatic signing-key generation step.
+
+**Note:** Modules built with this configuration are not cryptographically signed. This change applies only to the Halium DefConfig; the Stock DefConfig remains unchanged.
+
 ## Target Device
 
 - Device: Multilaser ML-SO0P
