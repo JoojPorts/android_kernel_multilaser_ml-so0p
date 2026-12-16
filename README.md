@@ -109,6 +109,45 @@ Expected output:
 This change applies only to the Halium configuration. The Stock DefConfig remains unchanged.
 ```
 
+### OpenSSL ENGINE linker errors
+
+During kernel compilation on Fedora, you may encounter linker errors in `scripts/extract-cert.c`:
+
+```text
+undefined reference to `ENGINE_load_builtin_engines'
+undefined reference to `ENGINE_by_id'
+undefined reference to `ENGINE_init'
+undefined reference to `ENGINE_ctrl_cmd_string'
+undefined reference to `ENGINE_ctrl_cmd'
+collect2: error: ld returned 1 exit status
+```
+
+**Cause:**
+
+The older Android Common Kernel 5.15 build scripts use OpenSSL ENGINE functions that are no longer directly available in newer OpenSSL versions.
+
+**Fix:**
+
+Define `OPENSSL_ENGINE_STUBS` in `HOSTCFLAGS` when building the kernel host scripts:
+
+```bash
+make -j"$(nproc)" O=out-halium ARCH=arm64 \
+    HOSTCFLAGS="-O2 -DOPENSSL_ENGINE_STUBS" \
+    scripts
+```
+
+Then compile the kernel using the same host compiler flag:
+
+```bash
+make -j"$(nproc)" O=out-halium ARCH=arm64 \
+    HOSTCFLAGS="-O2 -DOPENSSL_ENGINE_STUBS" \
+    Image.gz dtbs modules
+```
+
+**Note:** OpenSSL deprecation warnings may still appear. They do not necessarily indicate a build failure.
+
+This workaround was tested with OpenSSL 4.0.4 on Fedora.
+```
 
 ## Target Device
 
