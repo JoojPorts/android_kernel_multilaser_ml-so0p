@@ -365,6 +365,76 @@ make -j"$(nproc)" O=out-halium ARCH=arm64 \
 
 **Note:** This patch only corrects the format specifiers in the Block I/O Cost debug output. It does not disable compiler warnings or change the underlying I/O scheduling logic.
 
+### Pahole / BTF generation error
+
+During kernel compilation, you may encounter:
+
+```text
+BTF: .tmp_vmlinux.btf: pahole (pahole) is not available
+Failed to generate BTF for vmlinux
+Try to disable CONFIG_DEBUG_INFO_BTF
+```
+
+**Cause:**
+
+The kernel build system attempts to generate BTF (BPF Type Format) information, but the `pahole` utility is not installed or available in the build environment.
+
+**Fix:**
+
+Disable BTF generation in the Halium DefConfig:
+
+```bash
+scripts/config \
+    --file arch/arm64/configs/ml-so0p_halium_defconfig \
+    -d DEBUG_INFO_BTF \
+    -d DEBUG_INFO_BTF_MODULES
+```
+
+Apply the Halium DefConfig:
+
+```bash
+make O=out-halium ARCH=arm64 \
+    CROSS_COMPILE=aarch64-linux-gnu- \
+    ml-so0p_halium_defconfig
+```
+
+Synchronize the configuration:
+
+```bash
+make O=out-halium ARCH=arm64 \
+    CROSS_COMPILE=aarch64-linux-gnu- \
+    olddefconfig
+```
+
+Verify that BTF generation is disabled:
+
+```bash
+grep -E 'CONFIG_DEBUG_INFO_BTF' out-halium/.config
+```
+
+Expected output:
+
+```text
+# CONFIG_DEBUG_INFO_BTF is not set
+```
+
+Then rebuild the kernel:
+
+```bash
+make -j"$(nproc)" O=out-halium ARCH=arm64 \
+    CROSS_COMPILE=aarch64-linux-gnu- \
+    HOSTCFLAGS="-O2 -DOPENSSL_ENGINE_STUBS" \
+    Image.gz dtbs modules
+```
+
+**Explanation:**
+
+- `CONFIG_DEBUG_INFO_BTF` enables BTF generation for the kernel.
+- `CONFIG_DEBUG_INFO_BTF_MODULES` enables BTF generation for kernel modules.
+- Disabling these options avoids the dependency on `pahole` for this build.
+
+**Note:** This change applies only to the Halium DefConfig. The Stock DefConfig remains unchanged. BTF debugging information will not be generated.
+
 ## Target Device
 
 - Device: Multilaser ML-SO0P
