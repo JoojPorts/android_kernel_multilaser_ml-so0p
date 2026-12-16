@@ -149,6 +149,51 @@ make -j"$(nproc)" O=out-halium ARCH=arm64 \
 This workaround was tested with OpenSSL 4.0.4 on Fedora.
 ```
 
+### ARM64 cross-compiler configuration
+
+During compilation, you may encounter:
+
+```text
+gcc: error: unrecognized command-line option '-mlittle-endian'
+```
+
+**Cause:**
+
+The build system is using the host GCC (x86_64) instead of an ARM64 cross-compiler.
+
+**Fix:**
+
+Install the cross-compilation toolchain on Fedora:
+
+```bash
+sudo dnf install gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu
+```
+
+Verify that the compiler is available:
+
+```bash
+command -v aarch64-linux-gnu-gcc
+aarch64-linux-gnu-gcc --version
+```
+
+Configure the build to use the ARM64 cross-compiler:
+
+```bash
+make -j"$(nproc)" O=out-halium ARCH=arm64 \
+    CROSS_COMPILE=aarch64-linux-gnu- \
+    HOSTCFLAGS="-O2 -DOPENSSL_ENGINE_STUBS" \
+    Image.gz dtbs modules
+```
+
+**Explanation:**
+
+- `CROSS_COMPILE=aarch64-linux-gnu-` selects the ARM64 cross-compiler.
+- `HOSTCFLAGS` preserves the OpenSSL workaround for host-side build utilities.
+- `ARCH=arm64` selects the target kernel architecture.
+
+This issue does not require changes to the kernel source or DefConfig.
+```
+
 ## Target Device
 
 - Device: Multilaser ML-SO0P
